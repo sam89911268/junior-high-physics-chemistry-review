@@ -1128,15 +1128,19 @@
 
     function showResult() {
       const wrongAnswers = answers.filter((answer) => !answer.isCorrect);
+      const unanswered = questions.length - answers.length;
 
-      questionText.textContent = "練習完成";
+      progressText.textContent = unanswered > 0 ? "練習已提前結束" : "已完成所有題目";
+      questionText.textContent = unanswered > 0 ? "練習已提前結束" : "練習完成";
       choices.innerHTML = "";
-      feedback.textContent = "你已完成所有題目。";
+      feedback.textContent = unanswered > 0
+        ? `已答 ${answers.length} 題，未答 ${unanswered} 題；成績仍按本次 ${questions.length} 題計算。`
+        : "你已完成所有題目。";
       feedback.className = "feedback";
       nextButton.disabled = true;
       finishButton.disabled = true;
       updateProgressBar(100);
-      result.textContent = `總分：${formatScore(score)} / 100（答對 ${score} / ${answers.length} 題）`;
+      result.textContent = `總分：${formatScore(score)} / 100（答對 ${score} / ${questions.length} 題；已答 ${answers.length} 題，未答 ${unanswered} 題）`;
       // 舊版文字結果保留於 DOM 供相容，但改由成績卡呈現
       result.classList.remove("show");
 
@@ -1170,14 +1174,14 @@
     }
 
     function renderScoreCard() {
-      const total = answers.length;
+      const total = questions.length;
       const scoreValue = formatScore(score);
       const percent = total > 0 ? (score / total) * 100 : 0;
       const tier = getTier(percent, total);
 
       scoreCard.dataset.tier = tier.key;
       scoreTier.textContent = tier.label;
-      scoreDetail.textContent = `答對 ${score}／${total} 題`;
+      scoreDetail.textContent = `答對 ${score}／${total} 題｜已答 ${answers.length} 題，未答 ${total - answers.length} 題`;
       scoreRingValue.textContent = scoreValue;
       scoreCard.classList.add("show");
 
