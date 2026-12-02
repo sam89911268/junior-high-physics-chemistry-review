@@ -766,7 +766,7 @@
           <p id="scopeNotice" class="start-note" role="status"></p>
         </nav>
         <h2 class="start-title">選擇本次作答的範圍及題數</h2>
-        <p class="start-note">系統會從完整題庫中隨機抽題，並隨機安排作答順序。</p>
+        <p class="start-note">從勾選的單元隨機抽題，優先練習這台瀏覽器還沒答過的題目。新題不足時會用已答題補足。</p>
         <div class="selection-summary">
           <div class="summary-pill" id="topicSummary">尚未選擇範圍</div>
           <div class="summary-pill" id="poolSummary">可抽題數：0 題</div>
@@ -829,10 +829,15 @@
           <p class="score-tier" id="scoreTier">練習完成</p>
           <p class="score-detail" id="scoreDetail">答對 0／0 題</p>
           <div class="score-actions">
-            <button type="button" class="again-button" id="againButton">再來一輪</button>
+            <button type="button" class="again-button" id="againButton">繼續練習（新題優先）</button>
+            <button type="button" class="secondary" id="retryWrong" hidden>重練本回錯題</button>
           </div>
         </div>
         <div class="review" id="review">
+          <section class="review-section" aria-labelledby="topicResultsTitle">
+            <h3 id="topicResultsTitle">本回各單元表現</h3>
+            <ul class="review-list" id="topicResults"></ul>
+          </section>
           <section class="review-section" aria-labelledby="wrongTitle">
             <h3 id="wrongTitle">錯題集</h3>
             <ul class="review-list" id="wrongList"></ul>
@@ -860,6 +865,24 @@
   <script src="assets/quiz-scope.js"></script>
   <script>
     const questionBank = window.quizQuestions || [];
+    const questionId = question => question.bankId + ':' + question.number;
+    const originals = new Map(questionBank.map(question => [questionId(question), question]));
+    const historyPrefix = 'science-review-answered-v1:';
+    const answeredIds = new Set();
+    try {
+      for (const id of originals.keys()) {
+        if (localStorage.getItem(historyPrefix + id)) answeredIds.add(id);
+      }
+    } catch { /* Storage can be unavailable for local files. */ }
+    window.addEventListener('storage', event => {
+      if (event.key === null) answeredIds.clear();
+      else if (event.key.startsWith(historyPrefix)) {
+        const id = event.key.slice(historyPrefix.length);
+        if (event.newValue) answeredIds.add(id); else answeredIds.delete(id);
+      }
+    });
+    let practicePool = [];
+    let practiceCount = 0;
     let questions = [];
 
     const startScreen = document.querySelector("#startScreen");
@@ -911,6 +934,11 @@
     }
 
     function randomizeChoices(question) {
+      const refersToChoice = /選項\s*[(（]?[A-DＡ-Ｄ]|[（(][A-DＡ-Ｄ][）)]|[A-DＡ-Ｄ]\s*(?:和|與|及|、)\s*[A-DＡ-Ｄ]/;
+      if (question.keepChoiceOrder || refersToChoice.test(question.text) || question.choices.some(choice =>
+        refersToChoice.test(choice.text) || /以[上下](?:的?選項)?(?:皆|均|都|全)/.test(choice.text))) {
+        return { ...question, choices: question.choices.map(choice => ({ ...choice, originalKey: choice.key })) };
+      }
       const labels = ["A", "B", "C", "D"];
       let shuffledChoices = shuffle(question.choices);
       const keptOriginalOrder = shuffledChoices.every((choice, index) => choice.key === question.choices[index].key);
@@ -985,9 +1013,23 @@
       }
 
       startMessage.textContent = "";
-      questions = shuffle(availableQuestions)
-        .slice(0, Math.min(selectedQuestionCount, availableQuestions.length))
-        .map(randomizeChoices);
+      startPractice(availableQuestions, selectedQuestionCount);
+    }
+
+    function startPractice(pool, count) {
+      practicePool = pool;
+      practiceCount = count;
+      const fresh = [];
+      const seen = [];
+      for (const question of shuffle(pool)) {
+        if (answeredIds.has(questionId(question))) seen.push(question);
+        else fresh.push(question);
+      }
+      beginRound(shuffle(fresh.concat(seen).slice(0, count)));
+    }
+
+    function beginRound(rows) {
+      questions = rows.map(randomizeChoices);
       currentIndex = 0;
       score = 0;
       answers = [];
@@ -1090,6 +1132,7 @@
       }
 
       answers[currentIndex] = {
+        id: questionId(current),
         question: current.text,
         choices: current.choices,
         selectedAnswer: selectedKey,
@@ -1099,6 +1142,9 @@
         explanation: current.explanation,
         isCorrect: selectedKey === current.answer
       };
+      answeredIds.add(questionId(current));
+      try { localStorage.setItem(historyPrefix + questionId(current), '1'); }
+      catch { /* Keep using this page's in-memory history. */ }
 
       scoreText.textContent = `目前得分：${formatScore(score)} / 100`;
       updateProgressBar(((currentIndex + 1) / questions.length) * 100);
@@ -1146,6 +1192,31 @@
       return item;
     }
 
+    function renderTopicResults() {
+      const totals = new Map();
+      questions.forEach((question, i) => {
+        const topic = question.category;
+        if (!totals.has(topic)) totals.set(topic, { correct: 0, wrong: 0, unanswered: 0 });
+        const row = totals.get(topic);
+        if (!answers[i]) row.unanswered++;
+        else if (answers[i].isCorrect) row.correct++;
+        else row.wrong++;
+      });
+      const list = document.querySelector('#topicResults');
+      list.innerHTML = '';
+      for (const [topic, row] of totals) {
+        const item = document.createElement('li'); item.className = 'review-item';
+        const text = document.createElement('p');
+        text.textContent = `${topic}｜已答 ${row.correct + row.wrong} 題，答對 ${row.correct} 題，答錯 ${row.wrong} 題，未答 ${row.unanswered} 題`;
+        const pool = questionBank.filter(question => question.category === topic);
+        const count = Math.min(20, pool.length);
+        const button = document.createElement('button'); button.type = 'button'; button.className = 'secondary';
+        button.textContent = `再練${topic} ${count} 題`;
+        button.addEventListener('click', () => startPractice(pool, count));
+        item.append(text, button); list.appendChild(item);
+      }
+    }
+
     function showResult() {
       const wrongAnswers = answers.filter((answer) => !answer.isCorrect);
       const unanswered = questions.length - answers.length;
@@ -1173,6 +1244,10 @@
       }
 
       review.classList.add("show");
+      renderTopicResults();
+      const retry = document.querySelector('#retryWrong');
+      retry.hidden = !wrongAnswers.length;
+      retry.textContent = `重練本回錯題（${wrongAnswers.length} 題）`;
       quizScreen.classList.add("is-finished");
       renderScoreCard();
     }
@@ -1326,8 +1401,11 @@
 
     startButton.addEventListener("click", startQuiz);
 
-    // 「再來一輪」重用重新選擇題數的流程
-    againButton.addEventListener("click", () => restartButton.click());
+    againButton.addEventListener("click", () => startPractice(practicePool, practiceCount));
+    document.querySelector('#retryWrong').addEventListener('click', () => {
+      const wrong = answers.filter(answer => !answer.isCorrect).map(answer => originals.get(answer.id));
+      if (wrong.length) beginRound(shuffle(wrong));
+    });
 
     // 回到頂部
     toTop.addEventListener("click", () => {

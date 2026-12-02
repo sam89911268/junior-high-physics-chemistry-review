@@ -30,7 +30,7 @@ class Element {
   focus() {}
 }
 
-function page(count = 10) {
+function page(count = 10, storage = new Map()) {
   const elements = new Map();
   const get = selector => {
     if (!elements.has(selector)) elements.set(selector, new Element());
@@ -49,7 +49,8 @@ function page(count = 10) {
     addEventListener() {}
   };
   const window = { addEventListener() {}, setTimeout() {}, matchMedia: () => ({ matches: false }) };
-  const context = vm.createContext({ window, document, URLSearchParams, location: { search: '' }, requestAnimationFrame: fn => fn() });
+  const localStorage = { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) };
+  const context = vm.createContext({ window, document, localStorage, URLSearchParams, location: { search: '' }, requestAnimationFrame: fn => fn() });
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   // Load local scripts in exactly the order declared by the page.
   for (const match of html.matchAll(/<script(?:\s+src="([^"]+)")?[^>]*>([\s\S]*?)<\/script>/g)) {
@@ -109,8 +110,6 @@ test('wrong review preserves displayed shuffled choices and excludes correct/una
   p.answer();
   p.get('#nextButton').click();
   const wrong = p.answer(false);
-  const originalKeys = Array.from(p.run('questions[currentIndex].choices.map(c => c.originalKey)'));
-  assert.notDeepEqual(originalKeys, ['A', 'B', 'C', 'D']);
   p.get('#finishButton').click();
   const items = p.get('#wrongList').children;
   assert.equal(items.length, 1);
@@ -118,6 +117,46 @@ test('wrong review preserves displayed shuffled choices and excludes correct/una
     text + (text.startsWith(wrong.key + '.') ? '（你的答案）' : '') +
     (text.startsWith(wrong.correct + '.') ? '（正確答案）' : '')));
   assert.match(p.get('#scoreDetail').textContent, /已答 2 題，未答 8 題/);
+});
+
+test('order-dependent options keep original labels while ordinary choices still shuffle', () => {
+  const p = page();
+  for (const [id, fixed] of [['bio-1:133', true], ['bio-1:1', false]]) {
+    const q = p.run(`randomizeChoices(originals.get('${id}'))`);
+    const keys = q.choices.map(choice => choice.originalKey).join('');
+    if (fixed) {
+      assert.equal(keys, 'ABCD'); assert.equal(q.answer, 'A'); assert.equal(q.choices[3].text, '以上皆非');
+    } else assert.notEqual(keys, 'ABCD');
+  }
+  assert.equal(p.run('randomizeChoices({...questionBank[0], text:"選項（B）代表什麼？"}).choices[1].originalKey'), 'B');
+});
+
+test('topic results distinguish unanswered items and retry only the wrong bank and number', () => {
+  const p = page();
+  p.run("beginRound(['bio-1:1','bio-2:1','bio-2:2'].map(id => originals.get(id)))");
+  p.answer(true); p.get('#nextButton').click(); p.answer(false); p.get('#finishButton').click();
+  const stats = p.get('#topicResults').children;
+  assert.match(stats[0].children[0].textContent, /植物界.*答對 1 題/);
+  assert.match(stats[1].children[0].textContent, /動物界.*答錯 1 題，未答 1 題/);
+  p.get('#retryWrong').click();
+  assert.equal(p.run('questions.map(questionId).join()'), 'bio-2:1');
+  p.answer(true); p.get('#nextButton').click();
+  assert.equal(p.get('#scoreRingValue').textContent, '100');
+  assert.equal(p.get('#retryWrong').hidden, true);
+  p.get('#topicResults').children[0].children[1].click();
+  assert.equal(p.run('questions.length === 20 && questions.every(q => q.bankId === "bio-2")'), true);
+});
+
+test('cross-session practice prioritizes answered history, including filling a short pool', () => {
+  const storage = new Map();
+  const p = page(10, storage);
+  p.run("beginRound(['bio-1:1','bio-1:2'].map(id => originals.get(id)))");
+  p.answer(true); p.get('#finishButton').click();
+  const next = page(10, storage);
+  next.run("startPractice(['bio-1:1','bio-1:2','bio-2:1'].map(id => originals.get(id)), 2)");
+  assert.equal(next.run('questions.map(questionId).sort().join()'), 'bio-1:2,bio-2:1');
+  next.run('startPractice(practicePool, 10)');
+  assert.equal(next.run('questions.map(questionId).sort().join()'), 'bio-1:1,bio-1:2,bio-2:1');
 });
 
 test('cannot finish without answering; actual drawn count controls scoring when pool is smaller', () => {

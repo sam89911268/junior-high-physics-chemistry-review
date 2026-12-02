@@ -44,6 +44,10 @@
 </section>
 <section class="panel" id="rangeSection" aria-labelledby="rangeSectionTitle">
 <h2 id="rangeSectionTitle">段考範圍設定</h2>
+<label>編輯對象<select id="rangeMode">
+<option value="school">個別學校段考範圍</option>
+<option value="shared">三校共用預習範圍</option>
+</select></label>
 <div class="fields">
 <label>學校<select id="school">
 </select>
@@ -71,6 +75,7 @@
 <button type="button" class="secondary" id="usePreset">從預習範圍開始編修</button>
 <div id="range" class="unit-list">
 </div>
+<div id="schoolDetails">
 <label>範圍備註與排除內容<textarea id="rangeNote" rows="3" maxlength="2000" placeholder="例如：2-3 只考到第 45 頁，實驗 2 不考"></textarea></label>
 <div class="fields">
 <label>公告來源<input id="source" maxlength="500" placeholder="學校公告網址或紙本通知名稱"></label>
@@ -81,13 +86,16 @@
 <span>已確認這次段考範圍</span>
 </label>
 <p class="muted">公告前即可練習已有題庫的單元。確認後，學生可取得正式範圍清單。</p>
+</div>
 <button id="save" type="button">儲存範圍設定</button>
 <p id="status" class="status" role="status" aria-live="polite"></p>
+<div id="schoolCopy">
 <div class="fields">
 <label>從其他學校複製範圍<select id="copyFrom"></select></label>
 <button type="button" class="secondary" id="copyRange">複製到目前學校為草稿</button>
 </div>
 <p id="copyStatus" role="status"></p>
+</div>
 <h3 id="compareSchools">三校段考範圍對照</h3>
 <a href="#rangeSection">切換年級、學期或考次</a>
 <div class="comparison-scroll" role="region" aria-label="三校段考範圍對照" tabindex="0">

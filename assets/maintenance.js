@@ -9,8 +9,20 @@
   const mark = () => { rangeDirty = true; message("段考範圍有尚未儲存的修改。"); };
   function course() { return { grade: Number($('grade').value), semester: Number($('semester').value) }; }
   function currentId() { const c = course(); return api.examId($('school').value, c.grade, c.semester, Number($('exam').value)); }
+  function editingShared() { return $('rangeMode').value === 'shared'; }
   function stageRange(edited = false) {
-    const exam = { id: currentId(), schoolId: $('school').value, ...course(), number: Number($('exam').value), confirmed: $('confirmed').checked, unitIds: Array.from($('range').querySelectorAll('input:checked'), input => input.value) };
+    const unitIds = Array.from($('range').querySelectorAll('input:checked'), input => input.value);
+    const number = Number($('exam').value);
+    if (editingShared()) {
+      if (edited) {
+        const { grade, semester } = course();
+        const id = `g${grade}s${semester}-e${number}`;
+        data.sharedPresets = (data.sharedPresets || []).filter(row => row.id !== id);
+        data.sharedPresets.push({ id, grade, semester, number, unitIds });
+      }
+      return;
+    }
+    const exam = { id: currentId(), schoolId: $('school').value, ...course(), number, confirmed: $('confirmed').checked, unitIds };
     exam.rangeNote = $('rangeNote').value.trim();
     exam.source = $('source').value.trim();
     exam.checkedOn = $('checkedOn').value;
@@ -72,9 +84,9 @@
     $('copyFrom').disabled = $('copyRange').disabled = !sources.length;
     $('copyRange').textContent = '複製到' + $('school').selectedOptions[0].text + '為草稿';
     const preset = api.preset(data, currentId());
-    $('usePreset').hidden = !!active || !preset;
-    $('presetHint').textContent = active ? '學生使用本校設定的範圍。' : preset ?
-      '學生目前使用南一預習範圍：' + preset.unitIds.map(id => api.unitLabel(data.units.find(unit => unit.id === id))).join('、') :
+    $('usePreset').hidden = editingShared() || !!active || !preset?.unitIds.length;
+    $('presetHint').textContent = editingShared() ? '三校尚未個別設定此考次時，會採用這組預習範圍。' : active ? '學生使用本校設定的範圍。' : preset?.unitIds.length ?
+      '學生目前使用預習範圍：' + preset.unitIds.map(id => api.unitLabel(data.units.find(unit => unit.id === id))).join('、') :
       '此考次尚無預習範圍，可直接勾選單元。';
   }
   function editRange() {
@@ -87,7 +99,9 @@
     const groupOrder = unit => unit.retired ? 0 : unit.curriculum ? 1 : 2;
     const units = data.units.filter(unit => unit.grade === c.grade && unit.semester === c.semester)
       .sort((left, right) => groupOrder(left) - groupOrder(right));
-    const exam = data.exams.find(row => row.id === currentId());
+    const exam = editingShared() ? api.preset(data, currentId()) : examFor($('school').value);
+    $('schoolDetails').hidden = $('schoolCopy').hidden = $('school').disabled = editingShared();
+    $('save').textContent = editingShared() ? '儲存共用預習範圍' : '儲存範圍設定';
     for (const key of ['rangeNote', 'source', 'checkedOn']) $(key).value = exam?.[key] || '';
     $('copyStatus').textContent = '';
     $('confirmed').checked = Boolean(exam && exam.confirmed);
@@ -156,7 +170,7 @@
     if (event.key === window.ReviewCurriculum.key || event.key === null) refreshCurriculum();
   });
   data.schools.forEach(school => $('school').append(option(school.id, school.name)));
-  ['school', 'grade', 'semester', 'exam'].forEach(id => $(id).addEventListener('change', () => {
+  ['rangeMode', 'school', 'grade', 'semester', 'exam'].forEach(id => $(id).addEventListener('change', () => {
     if (rangeDirty) message('未儲存的範圍已保留在本頁，離開前請儲存。');
     renderRange();
   }));
@@ -164,7 +178,7 @@
     try {
       stageRange();
       const clean = api.validate(data);
-      const selected = new Set(clean.exams.flatMap(exam => exam.unitIds));
+      const selected = new Set([...clean.exams, ...(clean.sharedPresets || [])].flatMap(exam => exam.unitIds));
       clean.units = clean.units.filter(unit => selected.has(unit.id) || unit.bankTopic ||
         (unit.curriculum && (!unit.parentId || api.practiceUnits(clean, unit).length)));
       $('preview').href = $('preview').href.split('#')[0] + '#draft=' + encodeURIComponent(JSON.stringify(clean));

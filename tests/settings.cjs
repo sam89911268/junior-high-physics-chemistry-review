@@ -111,6 +111,24 @@ test('a fresh student loads the exported curriculum and exam from website files 
   assert.equal(student.api.unitLabel(published.data.units.find(u => u.id === section.id)), '1-2 新版小節');
   assert.equal(student.api.scope(published.data, 'xinzhuang-g9s2-e3'), null);
 });
+
+test('shared section presets survive publishing, reject wrong books and flag removed sections', () => {
+  const { api, context } = setup();
+  const data = api.load(false).data;
+  const id = 'g8s1-n-2-s2';
+  data.sharedPresets = [{ id: 'g8s1-e1', grade: 8, semester: 1, number: 1, unitIds: [id] }];
+  const student = setup();
+  student.context.window.SCHOOL_SETTINGS = api.validate(data);
+  assert.deepEqual(Array.from(student.api.effectiveExam(student.api.load(false).data, 'danfeng-g8s1-e1').unitIds), [id]);
+  const model = context.window.ReviewCurriculum;
+  const table = model.load(false).data;
+  table.books[2].chapters[1].sections = table.books[2].chapters[1].sections.filter(s => s.id !== id);
+  const updated = api.validate(model.apply(data, table));
+  assert.ok(updated.units.find(unit => unit.id === id).retired);
+  assert.equal(api.scope(updated, 'fuying-g8s1-e1'), null);
+  data.sharedPresets[0].unitIds = ['g7s1-n-1'];
+  assert.throws(() => api.validate(data), /不同冊別/);
+});
 test('invalid imports reject missing references, duplicate banks, mismatched grade and empty confirmed scope', () => {
   const { api, data } = setup();
   const exam = { id: api.examId('danfeng', 7, 2, 1), schoolId: 'danfeng', grade: 7, semester: 2, number: 1, confirmed: true, unitIds: ['missing'] }; data.exams.push(exam);

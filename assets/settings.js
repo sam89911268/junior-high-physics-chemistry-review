@@ -35,6 +35,12 @@
       if (!named(unit) || !course(unit) || typeof unit.publisher !== 'string' || !unit.publisher.trim() || typeof unit.note !== 'string' || !['', ...BANKS].includes(unit.bankTopic)) throw Error('單元名稱、冊別或題庫對應無效。');
       if (unit.bankTopic && (unit.grade !== 7 || unit.semester !== 2)) throw Error('現有生物題庫只能對應七下單元。');
     }
+    const shared = data.sharedPresets === undefined ? [] : data.sharedPresets;
+    if (!Array.isArray(shared)) throw Error('共用預習範圍格式無效。');
+    ids(shared);
+    for (const row of shared) {
+      if (row.id !== `g${row.grade}s${row.semester}-e${row.number}`) throw Error('共用預習考次識別無效。');
+    }
     for (const exam of data.exams) {
       for (const [key, limit] of [['rangeNote', 2000], ['source', 500]]) {
         if (exam[key] !== undefined && (typeof exam[key] !== 'string' || exam[key].length > limit)) throw Error('範圍備註或公告來源格式不正確。');
@@ -44,8 +50,11 @@
         if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
             !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date) throw Error('核對日期無效。');
       }
-      if (!course(exam) || !schools.has(exam.schoolId) || ![1, 2, 3].includes(exam.number) || typeof exam.confirmed !== 'boolean' || !Array.isArray(exam.unitIds) || new Set(exam.unitIds).size !== exam.unitIds.length) throw Error('考次設定無效。');
+      if (!schools.has(exam.schoolId) || typeof exam.confirmed !== 'boolean') throw Error('考次設定無效。');
       if (exam.id !== examId(exam.schoolId, exam.grade, exam.semester, exam.number)) throw Error('考次識別與學校、冊別不一致。');
+    }
+    for (const exam of [...data.exams, ...shared]) {
+      if (!course(exam) || ![1, 2, 3].includes(exam.number) || !Array.isArray(exam.unitIds) || new Set(exam.unitIds).size !== exam.unitIds.length) throw Error('考次設定無效。');
       for (const id of exam.unitIds) {
         const unit = data.units.find(row => row.id === id);
         if (!units.has(id) || unit.grade !== exam.grade || unit.semester !== exam.semester) throw Error('段考範圍包含不存在或不同冊別的單元。');
@@ -90,9 +99,10 @@
     const [, schoolId, g, s, n] = match;
     const book = 'g' + g + 's' + s;
     const chapters = presetChapters[book][Number(n) - 1];
-    if (!chapters) return null;
-    const unitIds = chapters.map(ch => book + '-n-' + ch);
-    if (!unitIds.every(uid => data.units.some(u => u.id === uid && !u.retired))) return null;
+    const custom = data.sharedPresets?.find(row => row.id === book + '-e' + n);
+    if (!custom && !chapters) return null;
+    const unitIds = custom ? [...custom.unitIds] : chapters.map(ch => book + '-n-' + ch);
+    if (!unitIds.every(uid => data.units.some(u => u.id === uid && (custom || !u.retired)))) return null;
     return { id, schoolId, grade: Number(g), semester: Number(s), number: Number(n), unitIds, confirmed: false };
   }
   function effectiveExam(data, id) {

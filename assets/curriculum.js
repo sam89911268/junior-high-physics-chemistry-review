@@ -79,7 +79,8 @@
         for (const section of chapter.sections) add(section, book, chapter.id);
       }
     }
-    const selected = new Set(settings.exams.flatMap(exam => exam.unitIds));
+    const shared = settings.sharedPresets || [];
+    const selected = new Set([...settings.exams, ...shared].flatMap(exam => exam.unitIds));
     const retired = new Set();
     for (const unit of settings.units) {
       if (current.has(unit.id)) continue;
@@ -91,12 +92,13 @@
       } else units.push(unit);
     }
     const parents = new Map(units.filter(unit => unit.parentId && !unit.retired).map(unit => [unit.id, unit.parentId]));
-    const exams = settings.exams.map(exam => {
+    function withoutCoveredSections(exam) {
       const ids = new Set(exam.unitIds);
-      return { ...exam, unitIds: exam.unitIds.filter(id => !ids.has(parents.get(id))),
-        confirmed: exam.confirmed && !exam.unitIds.some(id => retired.has(id)) };
-    });
-    return { ...settings, units, exams };
+      return { ...exam, unitIds: exam.unitIds.filter(id => !ids.has(parents.get(id))) };
+    }
+    const exams = settings.exams.map(exam => ({ ...withoutCoveredSections(exam),
+      confirmed: exam.confirmed && !exam.unitIds.some(id => retired.has(id)) }));
+    return { ...settings, units, exams, sharedPresets: shared.map(withoutCoveredSections) };
   }
   window.ReviewCurriculum = { key, validate, load, apply, newId };
 }());

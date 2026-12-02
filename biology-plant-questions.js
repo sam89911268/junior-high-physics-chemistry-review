@@ -3301,6 +3301,7 @@ window.biologyPlantQuestions = [
   },
   {
     "number": 133,
+    "keepChoiceOrder": true,
     "category": "植物界",
     "text": "下列哪一項不是雄蕊的一部分？",
     "answer": "A",

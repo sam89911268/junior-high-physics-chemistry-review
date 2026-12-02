@@ -46,7 +46,9 @@
     const exam = ReviewSettings.effectiveExam(data, id);
     if (!exam || !exam.unitIds.length) { $('summary').textContent = '老師尚未設定這次段考範圍，可先使用下方生物練習。'; return; }
     const title = ['school', 'grade', 'semester', 'exam'].map(key => $(key).selectedOptions[0].text).join('・') + '範圍';
-    const status = exam.confirmed ? '已確認' : data.exams.some(row => row.id === id) ? '本校暫定' : '南一預習';
+    const sharedId = `g${exam.grade}s${exam.semester}-e${exam.number}`;
+    const presetLabel = data.sharedPresets?.some(row => row.id === sharedId) ? '三校共用預習' : '南一預習';
+    const status = exam.confirmed ? '已確認' : data.exams.some(row => row.id === id) ? '本校暫定' : presetLabel;
     $('scopeTitle').textContent = title + '｜' + status;
     $('scopeSheet').hidden = false;
     const lines = [title];

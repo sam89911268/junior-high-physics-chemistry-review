@@ -197,6 +197,31 @@
     target = new URL(mixed.el('practice').href);
     const two = await openPage('index.html' + target.search + target.hash);
     check(two.w.eval('getSelectedTopics().length === 2 && getAvailableQuestions().length === 650 && getAvailableQuestions().every(q => ["植物界", "動物界"].includes(q.category))'), '三個可練單元中複選兩個，題池完整排除第三個');
+    two.d.querySelector('[data-count="5"]').click(); two.el('startButton').click();
+    const firstId = two.w.eval('questionId(questions[0])');
+    const wrongKey = two.w.eval('questions[0].choices.find(c => c.key !== questions[0].answer).key');
+    two.d.querySelector('[data-key="' + wrongKey + '"]').click(); two.el('finishButton').click();
+    check(two.el('topicResults').textContent.includes('答錯 1 題') && !two.el('retryWrong').hidden, '提前交卷可查看分單元表現及重練錯題');
+    two.el('retryWrong').click();
+    check(two.w.eval('questions.length === 1 && questionId(questions[0])') === firstId, '錯題重練只抽剛才答錯的原題');
+    two.d.querySelector('[data-key="' + two.w.eval('questions[0].answer') + '"]').click(); two.el('nextButton').click();
+    check(two.el('retryWrong').hidden && two.el('scoreRingValue').textContent === '100', '重練答對後滿分並清空本回錯題');
+    two.el('againButton').click();
+    check(two.w.eval('questions.length === 5 && questions.every(q => !answeredIds.has(questionId(q)))'), '繼續練習沿用題數並優先抽新題');
+    admin.el('confirmed').click(); admin.el('save').click();
+    change(admin, 'rangeMode', 'shared');
+    check(pick('g7s2-n-3').checked && admin.el('schoolDetails').hidden, '共用編輯器載入本次內建預習範圍');
+    pick('g7s2-n-3').click(); pick('g7s2-n-3-s4').click(); admin.el('save').click();
+    change(admin, 'rangeMode', 'school'); change(admin, 'school', 'fuying');
+    const sharedPage = await openPage(previewPath());
+    function onlyPlant() {
+      return sharedPage.el('practiceUnits').children.length === 1 && sharedPage.el('practiceUnits').querySelector('input').value === 'bio-1';
+    }
+    check(sharedPage.el('scopeTitle').textContent.includes('三校共用預習') && onlyPlant(), '無校訂的學校套用共用小節');
+    change(sharedPage, 'school', 'danfeng');
+    check(onlyPlant(), '另一所未校訂學校同步採用新版預習範圍');
+    change(sharedPage, 'school', 'xinzhuang');
+    check(sharedPage.el('scopeTitle').textContent.includes('已確認') && sharedPage.el('practiceUnits').children.length === 3, '已確認的範圍繼續優先於新版共用範圍');
     output.textContent = 'PASS ' + checks.length + '\n' + checks.join('\n');
   } catch (error) { output.textContent = 'FAIL\n' + error.stack + '\nPassed: ' + checks.join(', '); }
 }());
