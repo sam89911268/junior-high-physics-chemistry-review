@@ -1,0 +1,25 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="assets/site.css"><title>選擇學校與段考</title>  <!-- Google tag (gtag.js) -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-2QBFMQ1DKC"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag("js", new Date());
+    gtag("config", "G-2QBFMQ1DKC");
+  </script>
+</head><body class="catalog-page"><main><header class="header"><h1>國中自然段考複習</h1><p class="subtitle">找到你的學校，依老師指定的範圍練習。</p></header><section class="panel" id="catalogPanel"><h2>你是哪一所學校？</h2><div class="fields"><label>學校<select id="school"><option value="">請選擇學校</option></select></label><label>年級<select id="grade"><option value="7">七年級</option><option value="8">八年級</option><option value="9">九年級</option></select></label><label>學期<select id="semester"><option value="1">上學期</option><option value="2">下學期</option></select></label><label>考次<select id="exam"><option value="1">第一次段考</option><option value="2">第二次段考</option><option value="3">第三次段考</option></select></label></div><p id="draft" class="muted"></p><p class="notice" id="summary" role="status"></p><article id="scopeSheet" hidden aria-labelledby="scopeTitle">
+  <h2 id="scopeTitle"></h2>
+  <ul id="scope"></ul>
+  <div id="scopeDetails"></div>
+</article>
+<div id="sheetActions" class="toolbar" hidden>
+  <button type="button" id="copySheet">複製清單</button>
+  <button type="button" class="secondary" id="printSheet">列印清單</button>
+</div>
+<p id="sheetStatus" role="status"></p>
+<label id="manualCopy" hidden>清單文字<textarea id="sheetText" rows="6" readonly></textarea></label><fieldset id="practicePicker" hidden>
+  <legend>這次想練哪些單元？</legend>
+  <button type="button" class="secondary" id="allPractice">全選可練單元</button>
+  <div id="practiceUnits"></div>
+  <p class="muted" id="practiceCount" role="status"></p>
+</fieldset>
+<a class="practice-link" id="practice" hidden>選擇題數，開始練習</a></section><section class="panel"><h2>七下第三次生物複習</h2><p>植物界、動物界、生態系、人類與環境。保留原有練習，可自行選範圍與題數。</p><a class="practice-link" href="index.html">進入生物練習</a></section><nav class="toolbar"><a href="maintenance.html">老師維護頁面</a></nav><footer class="creator">Instagram：<a href="https://www.instagram.com/sam89911268/" target="_blank" rel="noopener noreferrer">@sam89911268</a></footer></main><script src="school-settings.js"></script><script src="assets/nani-curriculum.js"></script><script src="assets/curriculum.js"></script><script src="assets/settings.js"></script><script src="assets/catalog.js"></script></body></html>

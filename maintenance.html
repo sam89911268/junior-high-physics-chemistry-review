@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="assets/site.css">
+<title>單元與段考範圍維護</title>  <!-- Google tag (gtag.js) -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-2QBFMQ1DKC">
+</script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag("js", new Date());
+    gtag("config", "G-2QBFMQ1DKC");
+  </script>
+</head>
+<body class="maintenance-page">
+<main>
+<header class="header">
+<h1>單元與段考範圍維護</h1>
+<p class="subtitle">依學校設定範圍，整理學生要練習的單元。</p>
+</header>
+<nav class="toolbar">
+<a href="catalog.html" id="preview" target="_blank" rel="noopener">預覽學生入口</a>
+<a href="#unitSection">章節總表</a>
+<a href="#rangeSection">段考範圍設定</a>
+<a href="#compareSchools">三校對照</a>
+<a href="index.html">既有生物練習</a>
+</nav>
+<p class="notice">儲存只影響這台瀏覽器。要讓學生使用新範圍，請先儲存，再「匯出網站設定」，交由網站維護者發布。此頁不需登入，無法直接修改已發布網站。</p>
+<section class="panel curriculum-panel" id="unitSection" aria-labelledby="unitSectionTitle">
+<h2 id="unitSectionTitle">南一版六學期章節總表</h2>
+<p class="muted">直接修改表格中的章名與小節名稱；可新增、刪除章節，編號會自動整理。</p>
+<p class="notice">章節整理稿：部分依較舊教材簡介或適用輔材整理，尚待你依採用的課本核對。實驗、緒論與跨科主題不混入章節編號。</p>
+<div class="toolbar"><button type="button" id="saveCurriculum">儲存總表</button><button type="button" class="secondary" id="exportCurriculum">匯出總表備份</button><button type="button" class="secondary" id="exportCurriculumSite">匯出總表網站檔</button></div>
+<label>匯入總表備份<input type="file" id="importCurriculum" accept=".json,application/json"></label>
+<p id="curriculumStatus" class="status" role="status" aria-live="polite">修改後請儲存。總表與下方段考範圍分開保存。</p>
+<p class="muted" id="curriculumCount"></p>
+<p class="table-hint">每列是一個學期；左右滑動表格可查看後面的章節。</p>
+<div class="curriculum-scroll" role="region" aria-label="南一版六學期章節總表，可左右滑動" tabindex="0">
+<table class="curriculum-table" id="curriculumTable"><caption>南一版｜七上、七下、八上、八下、九上、九下</caption><thead><tr id="curriculumHead"></tr></thead><tbody id="curriculumBody"></tbody></table>
+</div>
+<details class="curriculum-sources"><summary>目錄來源與版本待確認事項</summary><ul id="curriculumSources"></ul></details>
+</section>
+<section class="panel" id="rangeSection" aria-labelledby="rangeSectionTitle">
+<h2 id="rangeSectionTitle">段考範圍設定</h2>
+<div class="fields">
+<label>學校<select id="school">
+</select>
+</label>
+<label>年級<select id="grade">
+<option value="7">七年級</option>
+<option value="8">八年級</option>
+<option value="9">九年級</option>
+</select>
+</label>
+<label>學期<select id="semester">
+<option value="1">上學期</option>
+<option value="2">下學期</option>
+</select>
+</label>
+<label>考次<select id="exam">
+<option value="1">第一次段考</option>
+<option value="2">第二次段考</option>
+<option value="3">第三次段考</option>
+</select>
+</label>
+</div>
+<p>儲存總表後，即可勾選本冊的整章或個別小節。勾選全章會涵蓋該章所有小節。</p>
+<p id="presetHint" class="muted"></p>
+<button type="button" class="secondary" id="usePreset">從預習範圍開始編修</button>
+<div id="range" class="unit-list">
+</div>
+<label>範圍備註與排除內容<textarea id="rangeNote" rows="3" maxlength="2000" placeholder="例如：2-3 只考到第 45 頁，實驗 2 不考"></textarea></label>
+<div class="fields">
+<label>公告來源<input id="source" maxlength="500" placeholder="學校公告網址或紙本通知名稱"></label>
+<label>核對日期<input type="date" id="checkedOn"></label>
+</div>
+<label class="unit-row">
+<input type="checkbox" id="confirmed">
+<span>已確認這次段考範圍</span>
+</label>
+<p class="muted">公告前即可練習已有題庫的單元。確認後，學生可取得正式範圍清單。</p>
+<button id="save" type="button">儲存範圍設定</button>
+<p id="status" class="status" role="status" aria-live="polite"></p>
+<div class="fields">
+<label>從其他學校複製範圍<select id="copyFrom"></select></label>
+<button type="button" class="secondary" id="copyRange">複製到目前學校為草稿</button>
+</div>
+<p id="copyStatus" role="status"></p>
+<h3 id="compareSchools">三校段考範圍對照</h3>
+<a href="#rangeSection">切換年級、學期或考次</a>
+<div class="comparison-scroll" role="region" aria-label="三校段考範圍對照" tabindex="0">
+<table class="comparison"><caption id="comparisonTitle"></caption><thead id="comparisonHead"></thead><tbody id="comparisonBody"></tbody></table>
+</div>
+</section>
+<section class="panel">
+<h2>備份與發布設定</h2>
+<div class="toolbar">
+<button type="button" id="exportBackup">匯出備份 JSON</button>
+<button type="button" id="exportSite">匯出網站設定</button>
+</div>
+<label>匯入設定備份<input type="file" id="import" accept="application/json,.json">
+</label>
+<p class="muted">只接受本頁匯出的 JSON 備份；匯入前會檢查單元與考次資料。</p>
+</section>
+<footer class="creator">Instagram：<a href="https://www.instagram.com/sam89911268/" target="_blank" rel="noopener noreferrer">@sam89911268</a>
+</footer>
+</main>
+<script src="school-settings.js">
+</script>
+<script src="assets/nani-curriculum.js"></script><script src="assets/curriculum.js"></script><script src="assets/settings.js">
+</script>
+
+<script src="assets/curriculum-editor.js"></script>
+<script src="assets/maintenance.js">
+</script>
+</body>
+</html>

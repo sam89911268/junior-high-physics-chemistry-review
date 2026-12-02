@@ -49,7 +49,7 @@ function page(count = 10) {
     addEventListener() {}
   };
   const window = { addEventListener() {}, setTimeout() {}, matchMedia: () => ({ matches: false }) };
-  const context = vm.createContext({ window, document, requestAnimationFrame: fn => fn() });
+  const context = vm.createContext({ window, document, URLSearchParams, location: { search: '' }, requestAnimationFrame: fn => fn() });
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   // Load local scripts in exactly the order declared by the page.
   for (const match of html.matchAll(/<script(?:\s+src="([^"]+)")?[^>]*>([\s\S]*?)<\/script>/g)) {

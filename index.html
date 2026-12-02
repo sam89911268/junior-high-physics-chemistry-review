@@ -74,6 +74,9 @@
       padding: clamp(28px, 5vw, 52px) 0 40px;
     }
 
+    .school-entry { display:inline-block; padding:12px 22px; border-radius:12px; background:var(--teal-soft); color:var(--teal-dark); font-weight:700; text-decoration:none; }
+    .school-entry:hover { background:var(--teal); color:white; }
+
     /* ---------- 標頭 ---------- */
     .header { margin-bottom: 22px; }
 
@@ -752,6 +755,16 @@
 
     <section class="quiz-card" aria-live="polite">
       <div class="start-screen" id="startScreen">
+        <nav aria-label="依學校選擇段考" style="margin-bottom:24px">
+          <p class="option-label">先選擇你的學校</p>
+          <div class="start-actions">
+            <a class="school-entry" href="catalog.html?school=danfeng">丹鳳</a>
+            <a class="school-entry" href="catalog.html?school=fuying">福營</a>
+            <a class="school-entry" href="catalog.html?school=xinzhuang">新莊</a>
+          </div>
+          <p class="start-note"><a href="catalog.html">學校與考次入口</a> · <a href="maintenance.html">老師維護頁面</a> · 也可直接使用下方生物練習。</p>
+          <p id="scopeNotice" class="start-note" role="status"></p>
+        </nav>
         <h2 class="start-title">選擇本次作答的範圍及題數</h2>
         <p class="start-note">系統會從完整題庫中隨機抽題，並隨機安排作答順序。</p>
         <div class="selection-summary">
@@ -759,6 +772,7 @@
           <div class="summary-pill" id="poolSummary">可抽題數：0 題</div>
         </div>
         <p class="option-label">選擇範圍，可複選</p>
+        <button id="allTopics" type="button" class="secondary">全選可練單元</button>
         <div class="topic-options" id="topicOptions">
           <button class="count-option topic-option" type="button" data-topic="植物界">植物界</button>
           <button class="count-option topic-option" type="button" data-topic="動物界">動物界</button>
@@ -841,6 +855,9 @@
   <script src="biology-ecosystem-questions.js"></script>
   <script src="biology-human-environment-questions.js"></script>
   <script src="biology-review-questions.js"></script>
+  <script src="school-settings.js"></script>
+  <script src="assets/nani-curriculum.js"></script><script src="assets/curriculum.js"></script><script src="assets/settings.js"></script>
+  <script src="assets/quiz-scope.js"></script>
   <script>
     const questionBank = window.quizQuestions || [];
     let questions = [];
@@ -928,6 +945,9 @@
 
     function updateStartControls() {
       const selectedTopics = getSelectedTopics();
+      const topicButtons = document.querySelectorAll('[data-topic]');
+      topicButtons.forEach(button => button.setAttribute('aria-pressed', String(button.classList.contains('selected'))));
+      document.querySelector('#allTopics').disabled = topicButtons.length === selectedTopics.length;
       const availableQuestions = getAvailableQuestions();
       const activeCount = selectedQuestionCount ? Math.min(selectedQuestionCount, availableQuestions.length) : 0;
 
@@ -1254,6 +1274,11 @@
       startScreen.classList.remove("hidden");
     });
 
+    document.querySelector('#allTopics').addEventListener('click', () => {
+      document.querySelectorAll('[data-topic]').forEach(button => button.classList.add('selected'));
+      startMessage.textContent = '';
+      updateStartControls();
+    });
     topicOptions.addEventListener("click", (event) => {
       const button = event.target.closest("[data-topic]");
 

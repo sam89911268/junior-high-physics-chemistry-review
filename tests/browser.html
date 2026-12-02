@@ -1,0 +1,203 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><title>Browser regression checks</title><body><pre id="results">RUNNING</pre><script>
+(async function () {
+  const output = document.getElementById('results'); const checks = [];
+  function check(value, label) { if (!value) throw Error(label); checks.push(label); }
+  async function openPage(path) {
+    const frame = document.createElement('iframe'); frame.style.width = '390px'; frame.style.height = '844px';
+    const ready = new Promise((resolve, reject) => { frame.onload = () => resolve(); frame.onerror = reject; });
+    frame.src = '../' + path; document.body.append(frame); await ready;
+    return { frame, w: frame.contentWindow, d: frame.contentDocument, el(id) { return this.d.getElementById(id); } };
+  }
+  function change(p, id, value) { p.el(id).value = value; p.el(id).dispatchEvent(new p.w.Event('change')); }
+  try {
+    const admin = await openPage('maintenance.html');
+    check(admin.el('school').options.length === 3, '三校選擇');
+    change(admin, 'semester', '2'); change(admin, 'exam', '3');
+    check(admin.el('curriculumBody').children.length === 6, '總表六學期各一列');
+    check([...admin.el('curriculumBody').children].map(row => row.querySelector('th div').textContent).join('、') === '七上、七下、八上、八下、九上、九下', '學期依指定順序向下排列');
+    check(admin.el('curriculumHead').children[1].textContent === 'Ch01' && admin.el('curriculumHead').children[2].textContent === 'Ch02', '章節橫向排列');
+    check(!admin.el('unitForm'), '暫時撤下單元編輯表單');
+    check(admin.d.querySelectorAll('.chapter-code').length === 33, '完整顯示33章');
+    check(admin.d.querySelectorAll('.section-code').length === 131, '完整顯示131節');
+    check(admin.el('curriculumTable').textContent.includes('Ch01') && admin.el('curriculumTable').textContent.includes('1-1'), '章與小節分層編號');
+    admin.w.confirm = () => true;
+    const chapterName = admin.d.querySelector('.chapter-name'); chapterName.value = '修改後章名'; chapterName.dispatchEvent(new admin.w.Event('input'));
+    const sectionName = admin.d.querySelector('.section-name'); sectionName.value = '修改後小節'; sectionName.dispatchEvent(new admin.w.Event('input'));
+    admin.el('saveCurriculum').click();
+    const savedCurriculum = JSON.parse(admin.w.localStorage.getItem('science-nani-curriculum-v1'));
+    check(savedCurriculum.books[0].chapters[0].name === '修改後章名' && savedCurriculum.books[0].chapters[0].sections[0].name === '修改後小節', '總表名稱可編輯及儲存');
+    check(admin.d.querySelectorAll('.chapter-actions').length === 33, '每章末尾提供操作');
+    admin.d.querySelector('[aria-label="七上 Ch01後新增章節"]').click();
+    check(admin.d.querySelectorAll('.chapter-code').length === 34, '在指定章後新增章節');
+    check(admin.d.querySelector('[aria-label="七上 Ch02 章名"]').value === '新章節' && admin.d.querySelector('[aria-label="七上 Ch03 章名"]').value === '生物體的營養', '插入後章序自動重編');
+    admin.d.querySelector('[aria-label="七上 Ch02新增小節"]').click();
+    check(!!admin.d.querySelector('[aria-label="七上 2-2 小節名稱"]'), '章末新增小節');
+    admin.d.querySelector('[aria-label="刪除七上 Ch02章"]').click();
+    check(admin.d.querySelectorAll('.chapter-code').length === 33, '刪除新章並還原編號');
+    admin.el('saveCurriculum').click();
+    check(admin.d.documentElement.scrollWidth <= 390, '手機總表只在表格內左右滑動');
+    const unit = admin.el('range').querySelector('input[value="bio-1"]'); unit.checked = true; unit.dispatchEvent(new admin.w.Event('change'));
+    admin.el('confirmed').checked = true; admin.el('confirmed').dispatchEvent(new admin.w.Event('change'));
+    change(admin, 'school', 'fuying'); check(!admin.el('range').querySelector('input:checked'), '福營未套用丹鳳範圍');
+    change(admin, 'school', 'danfeng'); check(admin.el('range').querySelector('input[value="bio-1"]').checked, '切換學校保留編輯');
+    admin.el('save').click(); check(admin.el('status').textContent.includes('已儲存'), '儲存草稿');
+    admin.w.confirm = () => true;
+    const exports = []; const originalCreate = admin.w.URL.createObjectURL.bind(admin.w.URL);
+    admin.w.URL.createObjectURL = blob => { exports.push(blob); return originalCreate(blob); };
+    admin.w.HTMLAnchorElement.prototype.click = function () {};
+    admin.el('exportBackup').click(); const backupText = await exports[0].text();
+    check(JSON.parse(backupText).exams[0].confirmed, '匯出備份保留範圍');
+    admin.el('exportSite').click(); check((await exports[1].text()).startsWith('window.SCHOOL_SETTINGS = '), '匯出可直接載入的網站設定');
+    Object.defineProperty(admin.el('import'), 'files', { configurable: true, value: [new admin.w.File(['{"schemaVersion":99}'], 'bad.json')] });
+    await admin.el('import').onchange();
+    check(admin.el('status').textContent.includes('匯入失敗'), '無效匯入不覆寫');
+    const imported = JSON.parse(backupText); imported.units.find(unit => unit.id === 'bio-1').name = '植物界編修';
+    Object.defineProperty(admin.el('import'), 'files', { configurable: true, value: [new admin.w.File([JSON.stringify(imported)], 'good.json')] });
+    await admin.el('import').onchange();
+    check(admin.el('status').textContent.includes('已匯入') && admin.el('range').textContent.includes('植物界編修'), '匯入備份套用單元名稱：' + admin.el('status').textContent);
+    const blobIndex = exports.length; admin.el('exportCurriculum').click();
+    const tableBackup = JSON.parse(await exports[blobIndex].text());
+    check(tableBackup.books[0].chapters[0].name === '修改後章名', '總表匯出保留編修');
+    admin.el('exportCurriculumSite').click(); check((await exports[blobIndex + 1].text()).startsWith('window.NANI_CURRICULUM = '), '匯出總表網站檔');
+    Object.defineProperty(admin.el('importCurriculum'), 'files', { configurable: true, value: [new admin.w.File(['{}'], 'bad-table.json')] });
+    await admin.el('importCurriculum').onchange(); check(admin.el('curriculumStatus').textContent.includes('匯入失敗'), '總表拒絕無效備份');
+    tableBackup.books[0].chapters[0].name = '匯入章名';
+    Object.defineProperty(admin.el('importCurriculum'), 'files', { configurable: true, value: [new admin.w.File([JSON.stringify(tableBackup)], 'table.json')] });
+    await admin.el('importCurriculum').onchange(); check(admin.d.querySelector('.chapter-name').value === '匯入章名', '總表匯入成功');
+    admin.el('saveCurriculum').click();
+    const reopened = await openPage('maintenance.html'); check(reopened.d.querySelector('.chapter-name').value === '匯入章名', '重開維護頁保留總表');
+    const draft = admin.w.ReviewSettings.load().data;
+    const hash = '#draft=' + encodeURIComponent(JSON.stringify(draft));
+    const catalog = await openPage('catalog.html?school=danfeng&grade=7&semester=2&exam=3' + hash);
+    check(!catalog.el('practice').hidden, '確認且有題庫的範圍開放練習');
+    const quiz = await openPage('index.html?exam=danfeng-g7s2-e3' + hash);
+    quiz.frame.scrollIntoView();
+    check(quiz.el('topicOptions').children.length === 1, '只顯示指定單元');
+    check(quiz.el('title').textContent.includes('丹鳳'), '作答標題顯示學校');
+    quiz.el('topicOptions').children[0].click(); quiz.d.querySelector('[data-count="10"]').click(); quiz.el('startButton').click();
+    check(quiz.w.eval('questions.length === 10 && questions.every(q => q.category === "植物界")'), '範圍限制實際抽題');
+    const correct = quiz.w.eval('questions[0].answer'); quiz.d.querySelector(`[data-key="${correct}"]`).click(); quiz.el('finishButton').click();
+    for (let i = 0; i < 50 && quiz.el('scoreRing').style.getPropertyValue('--pct') === '0'; i++) {
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    check(quiz.el('scoreRingValue').textContent === '10' && quiz.el('scoreRing').style.getPropertyValue('--pct') === '10', '學校考次提前交卷仍為10分與10%');
+    check(quiz.d.documentElement.scrollWidth <= 390, '390px手機無水平溢出');
+    const bad = await openPage('index.html?exam=missing'); check(bad.el('topicOptions').children.length === 0 && bad.el('startButton').disabled, '不存在考次禁止抽題');
+    const legacy = await openPage('index.html'); check(legacy.el('topicOptions').children.length === 4, '既有生物入口保留四範圍');
+    const waiting = await openPage('catalog.html?school=fuying&grade=7&semester=2&exam=3' + hash);
+    check(waiting.el('scopeTitle').textContent.includes('南一預習') && !waiting.el('practice').hasAttribute('href') && waiting.el('sheetActions').hidden, '其他學校預設預習範圍，尚未選題或確認公告');
+    waiting.el('allPractice').click();
+    check(waiting.el('practiceUnits').querySelectorAll('input:checked').length === 2, '考次全選只包含有題庫的單元');
+    let target = new URL(waiting.el('practice').href);
+    const allQuiz = await openPage('index.html' + target.search + target.hash);
+    check(allQuiz.w.eval('getSelectedTopics().length === 2 && getAvailableQuestions().length === 880'), '全選進入作答頁保留兩單元與880題');
+    waiting.el('practiceUnits').querySelector('input[value="bio-3"]').click();
+    target = new URL(waiting.el('practice').href);
+    target.searchParams.append('unit', 'bio-1');
+    const focused = await openPage('index.html' + target.search + target.hash);
+    check(focused.w.eval('getSelectedTopics().join() === "人類與環境" && getAvailableQuestions().length === 480'), '單元可取消，考次外單元無法加入');
+    focused.d.querySelector('[data-count="100"]').click(); focused.el('startButton').click();
+    check(focused.w.eval('questions.length === 100 && new Set(questions.map(q => q.number)).size === 100 && questions.every(q => q.category === "人類與環境")'), '弱項單回100題全屬所選主題且不重複');
+    focused.el('restartButton').click(); focused.el('allTopics').click();
+    check(focused.w.eval('getAvailableQuestions().length === 880'), '重練保留選擇且可在作答頁改全選');
+    const wide = await openPage('maintenance.html'); wide.frame.style.width = '1200px'; check(wide.d.documentElement.scrollWidth <= 1200, '桌面維護頁無水平溢出');
+    change(admin, 'grade', '8'); change(admin, 'semester', '1'); change(admin, 'exam', '1');
+    const selectedId = tableBackup.books[2].chapters[1].sections[0].id;
+    const chapterId = tableBackup.books[2].chapters[1].id;
+    const pick = id => admin.el('range').querySelector('input[value="' + id + '"]');
+    pick(selectedId).click(); pick(chapterId).click();
+    check(pick(selectedId).disabled && !pick(selectedId).checked, '全章與單節不重複勾選');
+    pick(chapterId).click(); pick(selectedId).click(); admin.el('confirmed').click(); admin.el('save').click();
+    admin.d.querySelector('[aria-label="八上 Ch01後新增章節"]').click();
+    const renamed = admin.d.querySelector('[aria-label="八上 3-1 小節名稱"]');
+    renamed.value = '新版物質單元'; renamed.dispatchEvent(new admin.w.Event('input'));
+    check(!admin.el('range').textContent.includes('新版物質單元'), '總表草稿待儲存才套用');
+    admin.el('saveCurriculum').click();
+    check(pick(selectedId).checked && pick(selectedId).parentElement.textContent.includes('3-1 新版物質單元'), '插章改名後原選取仍在');
+    function previewPath() {
+      admin.el('preview').onclick({ preventDefault() {} });
+      return 'catalog.html' + admin.el('preview').search + admin.el('preview').hash;
+    }
+    const scoped = await openPage(previewPath());
+    check(scoped.el('scope').children.length === 1 && scoped.el('scope').textContent.includes('3-1 新版物質單元') && scoped.el('practice').hidden, '學生預覽顯示指定小節與缺題庫狀態');
+    admin.d.querySelector('[aria-label="刪除八上 3-1小節"]').click(); admin.el('saveCurriculum').click();
+    check(!admin.el('confirmed').checked && pick(selectedId).checked && pick(selectedId).parentElement.textContent.includes('已移除'), '刪除已選小節會保留提醒並撤回確認');
+    const retired = await openPage(previewPath());
+    check(retired.el('scope').textContent.includes('待老師重選') && retired.el('practice').hidden, '移除小節不會開放錯誤考次');
+    pick(selectedId).click(); pick(chapterId).click(); admin.el('confirmed').click(); admin.el('save').click();
+    check(admin.el('status').textContent.includes('已儲存') && pick(chapterId).checked && !pick(selectedId), '重新指定整章並儲存');
+    function fill(id, value) {
+      admin.el(id).value = value;
+      admin.el(id).dispatchEvent(new admin.w.Event('input'));
+    }
+    fill('rangeNote', '3-2 只考到第 45 頁\n實驗 2 不考');
+    fill('source', '丹鳳教務處紙本公告'); fill('checkedOn', '2026-12-02');
+    check(!admin.el('confirmed').checked, '修改考試範圍備註後須重新確認');
+    admin.el('confirmed').click(); admin.el('save').click();
+    const sourcePage = await openPage(previewPath());
+    check(!sourcePage.el('sheetActions').hidden && sourcePage.el('practice').hidden &&
+      sourcePage.el('scopeDetails').textContent.includes('實驗 2 不考') &&
+      sourcePage.el('scopeDetails').textContent.includes('丹鳳教務處紙本公告') &&
+      sourcePage.el('scopeDetails').textContent.includes('2026-12-02'), '缺題庫也可查看已確認的單校清單與公告資料');
+    let copied = '';
+    Object.defineProperty(sourcePage.w.navigator, 'clipboard', { configurable: true, value: { writeText: async text => { copied = text; } } });
+    await sourcePage.el('copySheet').onclick();
+    check(copied.includes('丹鳳・八年級・上學期・第一次段考') && copied.includes('（全章）') &&
+      copied.includes('第 45 頁\n實驗 2 不考') && copied.includes('2026-12-02'), '清單複製含學校、考次、章節、原備註與依據');
+    sourcePage.w.navigator.clipboard.writeText = async () => { throw Error('denied'); };
+    sourcePage.d.execCommand = () => false;
+    await sourcePage.el('copySheet').onclick();
+    check(!sourcePage.el('manualCopy').hidden && sourcePage.el('sheetText').value === copied, '剪貼簿受限時仍可選取相同清單');
+    let printed = false; sourcePage.w.print = () => { printed = true; };
+    sourcePage.el('printSheet').click(); check(printed && sourcePage.d.body.classList.contains('printable-scope'), '列印啟用單校清單版面');
+    change(sourcePage, 'school', 'xinzhuang');
+    check(sourcePage.el('sheetActions').hidden && sourcePage.el('manualCopy').hidden && !sourcePage.el('scopeDetails').textContent, '切校後清除上一校的清單與公告');
+    change(admin, 'school', 'fuying'); admin.el('copyRange').click();
+    check(pick(chapterId).checked && !admin.el('confirmed').checked && admin.el('rangeNote').value.includes('實驗 2 不考') &&
+      !admin.el('source').value && !admin.el('checkedOn').value, '複製到福營成獨立草稿，只帶入範圍與備註');
+    const draftSheet = await openPage(previewPath());
+    check(draftSheet.el('sheetActions').hidden && !draftSheet.el('scopeDetails').textContent, '草稿不提供正式清單與公告備註');
+    pick(chapterId).click();
+    const sibling = tableBackup.books[2].chapters[1].sections[1].id;
+    pick(sibling).click();
+    admin.w.confirm = () => false; admin.el('copyRange').click();
+    check(!pick(chapterId).checked && pick(sibling).checked, '取消覆蓋會保留目標校草稿');
+    const comparisonRows = Array.from(admin.el('comparisonBody').rows);
+    check(comparisonRows.some(r => r.cells[0].textContent.includes('3-1 ') && r.cells[1].textContent === '列入' && r.cells[2].textContent === '列入' && r.cells[3].textContent === '列入') && admin.el('comparisonHead').textContent.includes('新莊｜預習') &&
+      comparisonRows.some(r => r.cells[0].textContent.includes('3-2 ') && r.cells[1].textContent === '列入' && r.cells[2].textContent === '—') &&
+      admin.el('comparisonHead').textContent.includes('丹鳳｜已確認') && admin.el('comparisonHead').textContent.includes('福營｜草稿'), '三校逐節區分全章、部分、草稿和未知範圍');
+    admin.el('save').click();
+    const reload = await openPage('maintenance.html');
+    change(reload, 'grade', '8');
+    check(reload.el('rangeNote').value.includes('第 45 頁') && reload.el('source').value.includes('丹鳳') &&
+      reload.el('checkedOn').value === '2026-12-02' && reload.el('confirmed').checked, '重開維護頁保留原校範圍、公告與確認狀態');
+    change(reload, 'school', 'fuying');
+    check(!reload.el('confirmed').checked && !reload.el('source').value && reload.el('range').querySelector('input:checked').value === sibling, '重開維護頁保留目標校獨立草稿');
+    const fileIndex = exports.length; admin.el('exportBackup').click();
+    const roundTrip = JSON.parse(await exports[fileIndex].text());
+    check(roundTrip.exams.find(exam => exam.id === 'danfeng-g8s1-e1').checkedOn === '2026-12-02' &&
+      roundTrip.exams.find(exam => exam.id === 'fuying-g8s1-e1').unitIds[0] === sibling, '備份含各校公告資料與獨立範圍');
+    admin.w.confirm = () => true; admin.el('copyRange').click();
+    check(pick(chapterId).checked && !pick(sibling).checked && !admin.el('confirmed').checked, '同意取代後目標校回到草稿，恢復來源校的整章選取');
+    change(admin, 'exam', '2');
+    check(admin.el('copyRange').disabled && !admin.el('rangeNote').value && !admin.el('comparisonHead').textContent.includes('已確認'), '不同考次及冊別的範圍維持隔離');
+    change(admin, 'school', 'xinzhuang'); change(admin, 'grade', '7'); change(admin, 'semester', '2');
+    admin.el('usePreset').click();
+    check(pick('g7s2-n-3').checked && !admin.el('confirmed').checked, '從南一預習範圍建立單校草稿');
+    pick('g7s2-n-3').click(); pick('g7s2-n-3-s5').click(); admin.el('save').click();
+    const early = await openPage(previewPath());
+    check(early.el('scopeTitle').textContent.includes('本校暫定') && early.el('practiceUnits').textContent === '動物界', '老師細修後公告前即可單練動物界');
+    admin.el('confirmed').click(); admin.el('save').click();
+    const official = await openPage(previewPath());
+    check(official.el('scopeTitle').textContent.includes('已確認') && !official.el('sheetActions').hidden && official.el('practiceUnits').textContent === '動物界', '公告確認沿用校訂範圍並開放正式清單');
+    pick('bio-1').click(); pick('bio-3').click();
+    const mixed = await openPage(previewPath());
+    mixed.el('practiceUnits').querySelector('input[value="bio-1"]').click();
+    mixed.el('practiceUnits').querySelector('input[value="bio-2"]').click();
+    target = new URL(mixed.el('practice').href);
+    const two = await openPage('index.html' + target.search + target.hash);
+    check(two.w.eval('getSelectedTopics().length === 2 && getAvailableQuestions().length === 650 && getAvailableQuestions().every(q => ["植物界", "動物界"].includes(q.category))'), '三個可練單元中複選兩個，題池完整排除第三個');
+    output.textContent = 'PASS ' + checks.length + '\n' + checks.join('\n');
+  } catch (error) { output.textContent = 'FAIL\n' + error.stack + '\nPassed: ' + checks.join(', '); }
+}());
+</script></body></html>
